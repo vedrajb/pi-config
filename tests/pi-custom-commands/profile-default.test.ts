@@ -33,6 +33,7 @@ function fixture(execute = false) {
 	let thinking = "high";
 	let reloads = 0;
 	const models = [
+		{ provider: "anthropic", id: "claude-opus-8-2" },
 		{ provider: "anthropic", id: "claude-sonnet-8-2" },
 		{ provider: "anthropic", id: "claude-haiku-8-2" },
 		{ provider: "openai", id: "gpt-9.3-sol" },
@@ -136,13 +137,13 @@ test("first-start activation reuses scoped resolution, persists concrete default
 	assert.equal(settings.modelProfiles.active, "claude");
 	assert.equal(settings.modelProfiles.pendingDefault, undefined);
 	assert.equal(settings.defaultProvider, "anthropic");
-	assert.equal(settings.defaultModel, "claude-sonnet-8-2");
+	assert.equal(settings.defaultModel, "claude-opus-8-2");
 	assert.equal(settings.subagents.agentOverrides.scout.model, "anthropic/claude-haiku-8-2");
 	assert.equal(settings.subagents.agentOverrides.test.model, "anthropic/claude-sonnet-8-2");
 	assert.equal(settings.subagents.agentOverrides.reviewer.model, "openai/gpt-9.3-sol");
 	assert.equal(settings.defaultThinkingLevel, "medium");
 	assert.equal(f.thinking(), "high");
-	assert.equal(f.model().id, "claude-sonnet-8-2");
+	assert.equal(f.model().id, "claude-opus-8-2");
 	assert.equal(settings.theme, "keep");
 	assert.equal(f.reloads(), 1);
 	assert.equal(f.messages.length, 1);

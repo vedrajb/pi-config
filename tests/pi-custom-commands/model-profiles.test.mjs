@@ -15,7 +15,7 @@ const neverChoose = () => { throw new Error("Unexpected ambiguity"); };
 test("built-in profiles resolve exact requested provider and role mappings", async () => {
 	for (const [name, ids] of Object.entries({
 		codex: [models[0], models[1], models[2], models[3]],
-		claude: [models[4], models[5], models[4], models[0]],
+		claude: [models[3], models[5], models[4], models[0]],
 	})) {
 		const resolved = await resolveProfile(defaultProfiles[name], models, neverChoose);
 		assert.deepEqual(Object.values(resolved), ids);
@@ -39,14 +39,17 @@ test("matching uses exact provider and delimited family tokens", () => {
 test("multiple matches ask once per family and never sort-select a version", async () => {
 	const newer = { provider: "anthropic", id: "claude-sonnet-9-1" };
 	const calls = [];
-	const resolved = await resolveProfile(defaultProfiles.claude, [...models, newer], (role, matches) => {
+	// test and reviewer share the sonnet family here, so one choice must serve both roles.
+	const profile = { ...defaultProfiles.claude, agents: { ...defaultProfiles.claude.agents, reviewer: { provider: "anthropic", family: "sonnet" } } };
+	const resolved = await resolveProfile(profile, [...models, newer], (role, matches) => {
 		calls.push(role);
 		assert.ok(matches.includes(newer));
 		return newer;
 	});
-	assert.deepEqual(calls, ["parent"]);
-	assert.equal(resolved.parent, newer);
+	assert.deepEqual(calls, ["test"]);
+	assert.equal(resolved.parent, models[3]);
 	assert.equal(resolved.test, newer);
+	assert.equal(resolved.reviewer, newer);
 });
 
 test("missing scoped families abort before presenting any ambiguity UI", async () => {

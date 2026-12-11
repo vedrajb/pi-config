@@ -58,7 +58,7 @@ may need to be resolved; Windows/WSL normally use Ctrl+Up/Down for that navigati
 
 | Target | codex | claude |
 | --- | --- | --- |
-| Parent selected/default | openai / sol | anthropic / sonnet |
+| Parent selected/default | openai / sol | anthropic / opus |
 | Scout | openai / luna | anthropic / haiku |
 | Test | openai / terra | anthropic / sonnet |
 | Reviewer | anthropic / opus | openai / sol |

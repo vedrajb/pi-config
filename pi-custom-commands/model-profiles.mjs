@@ -8,7 +8,7 @@ export const defaultProfiles = {
 		},
 	},
 	claude: {
-		model: { provider: "anthropic", family: "sonnet" },
+		model: { provider: "anthropic", family: "opus" },
 		agents: {
 			scout: { provider: "anthropic", family: "haiku" },
 			test: { provider: "anthropic", family: "sonnet" },

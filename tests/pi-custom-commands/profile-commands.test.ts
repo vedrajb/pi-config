@@ -118,7 +118,7 @@ function fixture() {
 
 test("codex and claude update current model, global defaults and future agent mappings", async () => {
 	const f = fixture();
-	for (const [name, parent, worker] of [["codex", "openai/gpt-6.1-sol", "openai/gpt-6.1-terra"], ["claude", "anthropic/claude-sonnet-5-5", "anthropic/claude-sonnet-5-5"]]) {
+	for (const [name, parent, worker] of [["codex", "openai/gpt-6.1-sol", "openai/gpt-6.1-terra"], ["claude", "anthropic/claude-opus-5-5", "anthropic/claude-sonnet-5-5"]]) {
 		await f.apply(name);
 		const settings = f.settings();
 		assert.equal(`${f.model().provider}/${f.model().id}`, parent);
