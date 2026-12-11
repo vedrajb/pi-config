@@ -2,9 +2,10 @@ import { join } from "node:path";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { mergeProfileDefinitions } from "./model-profiles.mjs";
 import { readSettingsSnapshot } from "./profile-storage.mjs";
+import { isHcChildProcess } from "./hc-child.mjs";
 
 export function registerProfileShortcuts(pi: ExtensionAPI, options: { agentDir: string }): void {
-	if (process.env.PI_SUBAGENT_CHILD === "1") return;
+	if (process.env.PI_SUBAGENT_CHILD === "1" || isHcChildProcess()) return;
 	for (const [key, direction] of [["ctrl+shift+up", 1], ["ctrl+shift+down", -1]] as const) {
 		pi.registerShortcut(key, {
 			description: `Cycle model profiles ${direction === 1 ? "forward" : "backward"}`,

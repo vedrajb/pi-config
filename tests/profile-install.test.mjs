@@ -5,7 +5,7 @@ import { mergeSettings } from "../install.mjs";
 import { defaultProfiles } from "../pi-custom-commands/model-profiles.mjs";
 
 test("installer adds profile selectors without activating or changing existing defaults", () => {
-	const existing = { defaultProvider: "mine", defaultModel: "existing", defaultThinkingLevel: "max", subagents: { agentOverrides: { worker: { model: "keep" }, architect: { disabled: true } } } };
+	const existing = { defaultProvider: "mine", defaultModel: "existing", defaultThinkingLevel: "max", subagents: { agentOverrides: { test: { model: "keep" }, architect: { disabled: true } } } };
 	const original = structuredClone(existing);
 	const merged = mergeSettings(existing);
 	assert.deepEqual(merged.modelProfiles.profiles, defaultProfiles);

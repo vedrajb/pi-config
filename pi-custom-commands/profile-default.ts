@@ -2,9 +2,10 @@ import { join } from "node:path";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { mergeProfileDefinitions } from "./model-profiles.mjs";
 import { readSettingsSnapshot } from "./profile-storage.mjs";
+import { isHcChildProcess } from "./hc-child.mjs";
 
 export function registerProfileDefault(pi: ExtensionAPI, options: { agentDir: string }): void {
-	if (process.env.PI_SUBAGENT_CHILD === "1") return;
+	if (process.env.PI_SUBAGENT_CHILD === "1" || isHcChildProcess()) return;
 	let context: ExtensionContext | undefined;
 	let readySession: string | undefined;
 	const scheduled = new Set<string>();

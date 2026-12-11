@@ -75,15 +75,16 @@ describe("helpers", () => {
 	});
 });
 
-test("normal workflow permits only scout launches, including legacy batches", () => {
+test("parent may launch scout and test, including batches and the parallel workflow", () => {
 	const { call } = createTestPi();
 	for (const input of [
 		{ agent: "scout", task: "Inspect implementation" },
+		{ agent: "test", task: "Test the change" },
 		{ agent: "scout", task: "Inspect implementation", count: 3 },
-		{ tasks: [{ agent: "scout", task: "Code" }, { agent: "scout", task: "Tests" }] },
-		{ chain: [{ agent: "scout", task: "Code" }, { agent: "scout", task: "Config" }] },
-		{ workflow: "parallel", args: { tasks: [{ agent: "scout", task: "Code" }, { agent: "scout", task: "Tests", cwd: "x" }] } },
-	]) assert.equal(call("subagent", input), undefined);
+		{ tasks: [{ agent: "scout", task: "Code" }, { agent: "test", task: "Tests" }] },
+		{ chain: [{ agent: "scout", task: "Code" }, { agent: "test", task: "Config" }] },
+		{ workflow: "parallel", args: { tasks: [{ agent: "scout", task: "Code" }, { agent: "test", task: "Tests", cwd: "x" }] } },
+	]) assert.equal(call("subagent", input), undefined, JSON.stringify(input));
 	for (const input of [
 		{ agent: "worker", task: "Implement" }, { agent: "plan" }, { agent: "oracle" }, { agent: "reviewer" },
 		{ tasks: [{ agent: "scout" }, { agent: "worker" }] },
@@ -98,39 +99,42 @@ test("normal workflow permits only scout launches, including legacy batches", ()
 	assert.equal(call("write", { path: "source.ts", content: "implementation" }), undefined);
 });
 
-test("normal delegation restriction follows workflow state on resume and branch changes", () => {
-	const entries: any[] = [];
-	const { call } = createTestPi(entries);
-	for (const mode of ["plan", "architect", "none", "normal", "architect", "none"]) {
-		entries.push({ type: "custom", customType: "pi-parent-workflow", data: { mode } });
-		assert.equal(Boolean(call("subagent", { agent: "worker", task: "Implement" })?.block), mode === "none" || mode === "normal");
+test("legacy workflow entries no longer change delegation rules", () => {
+	for (const mode of ["plan", "architect", "normal", "none"]) {
+		const { call } = createTestPi([{ type: "custom", customType: "pi-parent-workflow", data: { mode } }]);
+		assert.equal(call("subagent", { agent: "worker", task: "Implement" })?.block, true, mode);
+		assert.equal(call("subagent", { agent: "scout", task: "Find" }), undefined, mode);
 	}
-	entries.length = 0;
-	assert.equal(call("subagent", { agent: "worker" })?.block, true);
 });
 
-test("parallel workflow is allowed in plan and architect workflows and in children", () => {
-	const entries: any[] = [];
-	const { call } = createTestPi(entries);
-	const parallel = { workflow: "parallel", args: { tasks: [{ agent: "scout" }, { agent: "oracle" }, { agent: "worker" }] } };
-	for (const mode of ["plan", "architect"]) {
-		entries.push({ type: "custom", customType: "pi-parent-workflow", data: { mode } });
-		assert.equal(call("subagent", parallel), undefined, mode);
-	}
-	entries.push({ type: "custom", customType: "pi-parent-workflow", data: { mode: "normal" } });
-	assert.equal(call("subagent", parallel)?.block, true);
-	process.env.PI_SUBAGENT_CHILD = "1";
-	assert.equal(call("subagent", { workflow: "parallel", args: { tasks: [{ agent: "reviewer" }, { agent: "reviewer" }] } }), undefined);
+test("reviewer launches require the latest typed user message to ask for a review", () => {
+	const { call, handlers } = createTestPi();
+	const input = (text: string, source = "interactive") => handlers.get("input")!({ text, source });
+	const review = { agent: "reviewer", task: "Review the diff" };
+	assert.equal(call("subagent", review)?.block, true);
+	input("Please review the auth change");
+	assert.equal(call("subagent", review), undefined);
+	assert.equal(call("subagent", { workflow: "parallel", args: { tasks: [{ agent: "reviewer" }, { agent: "scout" }] } }), undefined);
+	input("Now fix the bug");
+	assert.equal(call("subagent", review)?.block, true);
+	input("Review it");
+	input('<hc from="t7 scout-a">Please review x</hc>');
+	assert.equal(call("subagent", review)?.block, true);
+	input("Review it");
+	input("/review", "extension");
+	assert.equal(call("subagent", review), undefined);
+	handlers.get("session_start")!();
+	assert.equal(call("subagent", review)?.block, true);
 });
 
-test("normal workflow retains fleet inspection and stop controls", () => {
+test("parent retains fleet inspection and stop controls", () => {
 	const { call } = createTestPi();
 	for (const action of ["list", "get", "status", "doctor", "guide", "children.list", "stop", "interrupt", "dismiss"]) {
 		assert.equal(call("subagent", { action, agent: "worker", runId: "existing" }), undefined);
 	}
 });
 
-test("child delegation rules and search toggle do not bypass the main normal workflow gate", async () => {
+test("child processes and the search toggle do not bypass the parent delegation gate", async () => {
 	const { call, commands } = createTestPi();
 	await commands.get("guardrails")!.handler("search off", { hasUI: false });
 	assert.equal(call("subagent", { agent: "worker" })?.block, true);

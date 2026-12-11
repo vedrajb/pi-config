@@ -138,7 +138,7 @@ test("first-start activation reuses scoped resolution, persists concrete default
 	assert.equal(settings.defaultProvider, "anthropic");
 	assert.equal(settings.defaultModel, "claude-sonnet-8-2");
 	assert.equal(settings.subagents.agentOverrides.scout.model, "anthropic/claude-haiku-8-2");
-	assert.equal(settings.subagents.agentOverrides.worker.model, "anthropic/claude-sonnet-8-2");
+	assert.equal(settings.subagents.agentOverrides.test.model, "anthropic/claude-sonnet-8-2");
 	assert.equal(settings.subagents.agentOverrides.reviewer.model, "openai/gpt-9.3-sol");
 	assert.equal(settings.defaultThinkingLevel, "medium");
 	assert.equal(f.thinking(), "high");

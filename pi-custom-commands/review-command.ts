@@ -1,41 +1,44 @@
-import { randomUUID } from "node:crypto";
+import { execFile } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
-export function registerReviewCommand(pi: ExtensionAPI): void {
+export type ReviewLaunch = (args: string[]) => Promise<{ stdout: string; stderr: string }>;
+
+const launcherPath = fileURLToPath(new URL("./skills/hc-agents/scripts/hc-agent.mjs", import.meta.url));
+
+// Runs the hc-agents launcher with the current node binary (no shell, so instructions stay literal).
+const defaultLaunch: ReviewLaunch = (args) => new Promise((resolve, reject) => {
+	execFile(process.execPath, [launcherPath, ...args], { windowsHide: true, timeout: 60_000 }, (error, stdout, stderr) => {
+		if (error) reject(new Error(`Review launch failed: ${String(stderr || error.message).trim()}`));
+		else resolve({ stdout, stderr });
+	});
+});
+
+// `/review` is the manual trigger for the reviewer role: the user runs it, so the guardrails'
+// reviewer gate does not apply (extension commands do not go through tool calls).
+export function registerReviewCommand(pi: ExtensionAPI, options: { launch?: ReviewLaunch; env?: NodeJS.ProcessEnv } = {}): void {
+	const launch = options.launch ?? defaultLaunch;
 	pi.registerCommand("review", {
-		description: "Run a one-shot reviewer subagent: /review <instructions>",
+		description: "Launch a one-shot reviewer in Herdr Core: /review <instructions>",
 		handler: async (args, ctx) => {
 			await ctx.waitForIdle();
-			const task = (args ?? "").trim() || "Review the current uncommitted changes.";
-			const requestId = `review-${randomUUID()}`;
-			const reply: any = await new Promise((resolve, reject) => {
-				const timer = setTimeout(() => {
-					unsubscribe();
-					reject(new Error(`No review launch reply. Enable pi-subagents and /reload. Check /subagents-fleet before retrying; a review may have started (request ${requestId}).`));
-				}, 3000);
-				const unsubscribe = pi.events.on(`subagents:rpc:v1:reply:${requestId}`, (value) => {
-					clearTimeout(timer);
-					unsubscribe();
-					resolve(value);
-				});
-				try {
-					pi.events.emit("subagents:rpc:v1:request", {
-						version: 1,
-						requestId,
-						method: "spawn",
-						params: {
-							agent: "reviewer",
-							task: `Perform a read-only code review. Report actionable defects with severity and file/line evidence, and state any validation limits. Do not edit files or implement fixes.\n\nUser instructions:\n${task}`,
-						},
-					});
-				} catch (error) {
-					clearTimeout(timer);
-					unsubscribe();
-					reject(error);
-				}
+			if (!(options.env ?? process.env).HC_TERMINAL_ID) throw new Error("/review requires running inside Herdr Core (HC_TERMINAL_ID is unset).");
+			const instructions = (args ?? "").trim() || "Review the current uncommitted changes.";
+			const task = `Perform a read-only code review. Report actionable defects with severity and file/line evidence, and state any validation limits. Do not edit files or implement fixes.\n\nUser instructions:\n${instructions}`;
+			const { stdout, stderr } = await launch(["reviewer", "--", task]);
+			let details: unknown;
+			try {
+				details = JSON.parse(stdout.trim().split(/\r?\n/).at(-1) ?? "");
+			} catch {
+				details = { output: stdout.trim() };
+			}
+			const report = stderr.match(/report file: (.+)/)?.[1]?.trim();
+			pi.sendMessage({
+				customType: "pi-review",
+				content: `Reviewer started in Herdr Core.${report ? ` Report file: ${report}` : ""}\n\n${instructions}`,
+				display: true,
+				details,
 			});
-			if (reply?.success !== true) throw new Error(`Review launch failed: ${reply?.error?.message ?? "Invalid pi-subagents response"}`);
-			pi.sendMessage({ customType: "pi-review", content: `Reviewer started.\n\n${task}`, display: true, details: reply.data });
 		},
 	});
 }

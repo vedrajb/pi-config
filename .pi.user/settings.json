@@ -33,7 +33,7 @@
       "scout": {
         "model": "anthropic/claude-haiku-5-5"
       },
-      "worker": {
+      "test": {
         "model": "anthropic/claude-sonnet-5-5"
       },
       "reviewer": {
@@ -54,7 +54,7 @@
             "provider": "openai",
             "family": "luna"
           },
-          "worker": {
+          "test": {
             "provider": "openai",
             "family": "terra"
           },
@@ -74,7 +74,7 @@
             "provider": "anthropic",
             "family": "haiku"
           },
-          "worker": {
+          "test": {
             "provider": "anthropic",
             "family": "sonnet"
           },

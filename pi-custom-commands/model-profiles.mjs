@@ -3,7 +3,7 @@ export const defaultProfiles = {
 		model: { provider: "openai", family: "sol" },
 		agents: {
 			scout: { provider: "openai", family: "luna" },
-			worker: { provider: "openai", family: "terra" },
+			test: { provider: "openai", family: "terra" },
 			reviewer: { provider: "anthropic", family: "opus" },
 		},
 	},
@@ -11,7 +11,7 @@ export const defaultProfiles = {
 		model: { provider: "anthropic", family: "sonnet" },
 		agents: {
 			scout: { provider: "anthropic", family: "haiku" },
-			worker: { provider: "anthropic", family: "sonnet" },
+			test: { provider: "anthropic", family: "sonnet" },
 			reviewer: { provider: "openai", family: "sol" },
 		},
 	},
@@ -41,7 +41,7 @@ export function matchesSelector(model, selector) {
 export async function resolveProfile(profile, models, choose) {
 	object(profile, "Profile");
 	const agents = object(profile.agents, "Profile agents");
-	for (const role of ["scout", "worker", "reviewer"]) {
+	for (const role of ["scout", "test", "reviewer"]) {
 		if (!Object.hasOwn(agents, role)) throw new Error(`Profile is missing ${role}`);
 	}
 	for (const role of Object.keys(agents)) {

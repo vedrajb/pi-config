@@ -122,14 +122,23 @@ test("copyUserConfig does not copy settings.json", () => {
 	assert.equal(existsSync(join(targetDir, "settings.json")), false);
 });
 
-test("mergeInstructions replaces workflow sections and preserves unrelated user instructions", () => {
+test("mergeInstructions replaces the delegation section and preserves unrelated user instructions", () => {
 	const existing = "# Rules\n\n## Delegation\nOld worker rule\n\n## Coding Guidelines\nKeep my rules.\n";
-	const incoming = "# Rules\n\n## Delegation\nNew scout rule\n\n## Complex / Architect Workflow\nUse plan.\n\n## Plan mode\nRead-only.\n\n## Coding Guidelines\nDifferent rules.\n";
+	const incoming = "# Rules\n\n## Delegation\nNew scout rule\n\n## Coding Guidelines\nDifferent rules.\n";
 	const merged = mergeInstructions(existing, incoming);
 	assert.match(merged, /New scout rule/);
 	assert.doesNotMatch(merged, /Old worker rule|Different rules/);
 	assert.match(merged, /Keep my rules/);
-	assert.match(merged, /Complex \/ Architect Workflow/);
+	assert.equal(mergeInstructions(merged, incoming), merged);
+});
+
+test("mergeInstructions removes obsolete workflow sections from deployed instructions", () => {
+	const existing = "# Rules\n\n## Delegation\nOld\n\n## Complex / Architect Workflow\nUse plan.\n\n## Coding Guidelines\nKeep my rules.\n\n## Plan mode\nRead-only.\n";
+	const incoming = "# Rules\n\n## Delegation\nNew scout rule\n";
+	const merged = mergeInstructions(existing, incoming);
+	assert.doesNotMatch(merged, /Complex \/ Architect Workflow|Use plan|Plan mode|Read-only/);
+	assert.match(merged, /New scout rule/);
+	assert.match(merged, /## Coding Guidelines\nKeep my rules\.\n$/);
 	assert.equal(mergeInstructions(merged, incoming), merged);
 });
 

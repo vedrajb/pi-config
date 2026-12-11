@@ -3,77 +3,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import registerAgentShortcuts from "../../pi-custom-commands/agent-shortcuts.ts";
 import { registerProfileShortcuts } from "../../pi-custom-commands/profile-shortcuts.ts";
-
-function workflowFixture(active?: unknown, hasUI = true) {
-	const settings: any = { modelProfiles: { active } };
-	const handlers = new Map<string, Function>();
-	const commands = new Map<string, any>();
-	const widgets = new Map<string, any>();
-	const entries: any[] = [];
-	let tools = ["read", "write", "bash"];
-	let thinking = "medium";
-	const ctx: any = {
-		hasUI,
-		ui: { setWidget: (key: string, content: string[], options: any) => widgets.set(key, { content, ...options }) },
-		sessionManager: { getBranch: () => entries },
-		waitForIdle: async () => {},
-	};
-	const pi: any = {
-		on: (name: string, handler: Function) => handlers.set(name, handler),
-		getSettings: () => settings,
-		getActiveTools: () => [...tools],
-		getAllTools: () => ["read", "write", "bash", "start_implementation"].map((name) => ({ name })),
-		setActiveTools: (names: string[]) => { tools = names; },
-		getThinkingLevel: () => thinking,
-		setThinkingLevel: (level: string) => { thinking = level; },
-		registerTool: () => {},
-		registerShortcut: () => {},
-		registerCommand: (name: string, command: any) => commands.set(name, command),
-		appendEntry: (customType: string, data: any) => entries.push({ type: "custom", customType, data }),
-	};
-	registerAgentShortcuts(pi);
-	return { ctx, settings, handlers, commands, widgets, entries };
-}
-
-test("selected profile shares the existing above-editor workflow widget", async () => {
-	const f = workflowFixture("codex");
-	await f.handlers.get("session_start")!({}, f.ctx);
-	assert.deepEqual(f.widgets.get("pi-parent-workflow"), { content: ["Workflow: normal | Profile: codex"], placement: "aboveEditor" });
-	for (const mode of ["plan", "architect", "normal"]) {
-		await f.commands.get(mode).handler("", f.ctx);
-		assert.deepEqual(f.widgets.get("pi-parent-workflow").content, [`Workflow: ${mode} | Profile: codex`]);
-	}
-	assert.equal(f.widgets.size, 1);
-});
-
-test("profile label refreshes from settings on reload, resume and tree navigation", async () => {
-	const f = workflowFixture("codex");
-	await f.handlers.get("session_start")!({}, f.ctx);
-	f.settings.modelProfiles.active = "claude";
-	f.widgets.clear();
-	await f.handlers.get("session_start")!({}, f.ctx);
-	assert.deepEqual(f.widgets.get("pi-parent-workflow").content, ["Workflow: normal | Profile: claude"]);
-	await f.commands.get("plan").handler("", f.ctx);
-	f.settings.modelProfiles.active = "custom";
-	await f.handlers.get("session_tree")!({}, f.ctx);
-	assert.deepEqual(f.widgets.get("pi-parent-workflow").content, ["Workflow: plan | Profile: custom"]);
-	f.entries.length = 0;
-	await f.handlers.get("session_tree")!({}, f.ctx);
-	assert.deepEqual(f.widgets.get("pi-parent-workflow").content, ["Workflow: normal | Profile: custom"]);
-});
-
-test("unselected or malformed active profiles preserve the original workflow label", async () => {
-	for (const active of [undefined, null, "", "   ", 42]) {
-		const f = workflowFixture(active);
-		await f.handlers.get("session_start")!({}, f.ctx);
-		assert.deepEqual(f.widgets.get("pi-parent-workflow").content, ["Workflow: normal"]);
-	}
-	const f = workflowFixture("codex", false);
-	await f.handlers.get("session_start")!({}, f.ctx);
-	assert.equal(f.widgets.size, 0);
-});
 
 function shortcutsFixture() {
 	const agentDir = mkdtempSync(join(tmpdir(), "pi-profile-shortcuts-"));

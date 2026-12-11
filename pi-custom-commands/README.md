@@ -1,63 +1,43 @@
 # Pi custom commands
 
-`agent-shortcuts.ts` registers parent workflow commands. Delegation is provided
-by `pi-subagents`; these commands do not switch primary agents or start children.
+Parent workflows (`/plan`, `/architect`, `/normal`, `start_implementation`, and the
+Ctrl+Shift+Left/Right cycling shortcuts) were removed. The parent always implements directly
+and may delegate only to three roles, launched as Herdr Core terminals:
 
-| Command | Behavior |
-| --- | --- |
-| `/plan` | Read-only parent tools, planning instructions, high thinking. Delegate only to scout, plan, or oracle. |
-| `/architect` | Complex orchestration instructions, normal tools, high thinking. |
-| `/normal` | Parent implementation with scout-only delegation; restore prior tools and configured default model/effort. |
+| Role | Launch | Purpose |
+| --- | --- | --- |
+| `scout` | Automatic (the agent launches it without asking) | Read-only repository investigation. |
+| `test` | Automatic after code changes | Writes tests and runs the relevant suites; reports failures to the parent. |
+| `reviewer` | Manual: `/review`, or when the user asks | Independent read-only review. |
 
-`/review <instructions>` starts a one-shot, read-only `reviewer` subagent through
-pi-subagents. For example, `/review check the current diff for regressions`.
-With no instructions, it reviews current uncommitted changes. Results arrive
-through the usual background subagent notification. The command keeps the current
-workflow, parent model, thinking level, and tools unchanged, including in plan mode.
-It uses the configured reviewer model and requires pi-subagents to be enabled.
-Run `/reload` after updating this extension.
+`agent-shortcuts.ts` adds this delegation policy to the system prompt, registers `/review`,
+and shows the selected model profile above the input (`Profile: codex`). The guardrails
+extension enforces the role policy.
 
-The current workflow is always shown above the input as `Workflow: normal`,
-`Workflow: plan`, or `Workflow: architect`. The label updates when switching modes
-and restores when reloading, resuming, or navigating the session tree. When a
-profile is selected, the same row also shows it: `Workflow: normal | Profile: codex`.
+`/review <instructions>` starts a one-shot, read-only `reviewer` in Herdr Core through the
+`hc-agents` launcher. For example, `/review check the current diff for regressions`.
+With no instructions, it reviews current uncommitted changes. The reviewer reports back
+with `hc send` and writes its full result to the report file shown when it starts. The
+command keeps the parent model, thinking level, and tools unchanged, uses the configured
+reviewer model, and requires running inside Herdr Core. Run `/reload` after updating this extension.
 
-**Ctrl+Shift+Right** cycles normal → plan → architect → normal using these same commands.
-**Ctrl+Shift+Left** cycles in reverse: normal → architect → plan → normal.
-Wait for the current turn to finish before cycling. After changing this extension,
-run `/reload` or restart Pi to register the shortcut; reinstalling is unnecessary.
+## Herdr Core agents (`hc-agents` skill)
 
-Normal work delegates only repository investigation to scouts and implements in
-the parent. Switch to plan or architect before delegating to other specialists.
-Architect mode uses plan → scout/oracle and worker → reviewer when useful.
-The guardrails extension blocks non-scout delegation and executable workflow scripts
-in normal mode. Plan and architect keep their specialist workflows.
-
-Workflow state follows the session branch and survives resume, reload, and tree
-navigation. Fresh sessions start in normal mode. Returning to normal selects the
-effective settings' `defaultProvider`, `defaultModel`, and `defaultThinkingLevel`.
-Plan and architect use high thinking without changing the parent model. If no
-default effort is configured, normal falls back to the captured effort. If no
-default model is configured, the current model stays selected. An unavailable or
-unauthenticated configured model reports an error instead of completing the switch.
-Background children do not register these commands or inherit parent mode state.
-
-Plan mode disables shell, edit, write, and other unrecognized parent tools, and
-blocks their invocation if another extension reactivates them. Child planning
-roles must obey their no-edit instructions, including when using inspection shells.
-Mode changes do not override unrelated guardrails or authorize edits by themselves.
-
-When the user explicitly approves implementing a discussed plan, the agent calls
-`start_implementation` to leave plan mode automatically, restore the configured
-default model/effort, and implement directly in the parent. Approval is interpreted by the agent
-in context, rather than by matching words in every message. Questions, quotations,
-and permission to keep planning do not authorize the handoff. Architect mode is
-selected only by the user; implementation approval leaves an active architect
-workflow unchanged.
+The package ships the `hc-agents` skill (`skills/hc-agents/`). When pi runs inside
+Herdr Core (`HC_TERMINAL_ID` set), `node skills/hc-agents/scripts/hc-agent.mjs <role> [--name n] [--cwd d] [--dry-run] -- <task>`
+starts the role from `~/.pi/agent/agents/<role>.md` as a visible, interactive pi in an
+`hc` terminal. Model and thinking come from `subagents.agentOverrides`, falling back to the agent frontmatter.
+Roles with `inheritGlobalContext: false` start with `--no-context-files` plus the project's own
+`AGENTS.md`/`CLAUDE.md`, so they do not follow the parent's delegation rules.
+The task is passed as a file (`@task.md`) because `pi` is a `.cmd` shim on Windows.
+The child is marked with `--hc-role <role>` and reports back with `hc send`; its full result is written to a report
+file under `%TEMP%\pi-hc-agents`. Independent scout/test tasks may run in parallel; wait with `hc wait --children all`.
+hc templates are not used: on Windows hc starts them through `sh`, which is not on the core's PATH.
+Child processes marked with `--hc-role` (or `PI_SUBAGENT_CHILD=1`) skip the profile and `/review` registrations.
 
 ## Model profiles
 
-Profiles select models independently of the normal/plan/architect workflow:
+Profiles select the parent and role models:
 
 ```text
 /profile                 Show last applied profile, current model and saved mappings
@@ -80,7 +60,7 @@ may need to be resolved; Windows/WSL normally use Ctrl+Up/Down for that navigati
 | --- | --- | --- |
 | Parent selected/default | openai / sol | anthropic / sonnet |
 | Scout | openai / luna | anthropic / haiku |
-| Worker | openai / terra | anthropic / sonnet |
+| Test | openai / terra | anthropic / sonnet |
 | Reviewer | anthropic / opus | openai / sol |
 
 Selectors match exact providers and delimited family tokens in model IDs, not
@@ -103,7 +83,7 @@ To add or replace a profile, edit the `modelProfiles.profiles` object:
         "model": { "provider": "openai", "family": "sol" },
         "agents": {
           "scout": { "provider": "anthropic", "family": "haiku" },
-          "worker": { "provider": "openai", "family": "terra" },
+          "test": { "provider": "openai", "family": "terra" },
           "reviewer": { "provider": "anthropic", "family": "opus" }
         }
       }
@@ -112,7 +92,7 @@ To add or replace a profile, edit the `modelProfiles.profiles` object:
 }
 ```
 
-Each profile requires `model` and selectors for scout, worker, and reviewer;
+Each profile requires `model` and selectors for scout, test, and reviewer;
 additional agent roles may be included. Reapplying a profile resolves its selectors
 against the current model scope, allowing versions to change without editing the
 profile.

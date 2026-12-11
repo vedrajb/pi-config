@@ -2,9 +2,9 @@
 
 Setup guides for the global Pi configuration under `~/.pi/agent/`:
 
-- [Pi agents](pi-subagents.md) — pi-subagents setup, parent workflows, and migration validation.
-- [Parent workflow commands](pi-custom-commands/README.md) — `/plan`, `/architect`, and `/normal`.
-- [Guardrails](pi-guardrails/README.md) — scout search delegation and commit protection.
+- [Pi agents](pi-subagents.md) — scout/test/reviewer roles, delegation policy, and migration validation.
+- [Custom commands](pi-custom-commands/README.md) — `/review`, the `hc-agents` skill, and model profiles.
+- [Guardrails](pi-guardrails/README.md) — role launch policy, scout search delegation, and commit protection.
 
 From this repository:
 
@@ -14,7 +14,7 @@ node install.mjs
 ```
 
 The installer backs up live configuration, installs pi-subagents and the local
-extensions, deploys agents, merges workflow instructions/settings, and then runs
+extensions, deploys agents, merges delegation instructions/settings, and then runs
 `pi uninstall npm:pi-open-agents`. Review the dry-run output before installation.
 It preserves unrelated settings and extra agent files; it never copies the full
 `.pi.user/settings.json` template over live settings.

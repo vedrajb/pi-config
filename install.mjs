@@ -2,9 +2,10 @@
 // Installs the Pi packages listed in install.config.json with `pi install`.
 // Remote (npm:/git:/URL) packages are also upgraded with `pi update <source>`.
 // Backs up user configuration, deploys agents, merges workflow settings, and removes replaced packages.
+// Agents listed in "removeAgents" are moved out of ~/.pi/agent/agents into ~/.pi/agent/.trash/agents/<timestamp>/.
 // Usage: node install.mjs [--dry-run]
 import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, posix, resolve, win32 } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -19,6 +20,10 @@ export function loadConfig(configPath) {
 	}
 	if (config.removePackages !== undefined && (!Array.isArray(config.removePackages) || config.removePackages.some((p) => typeof p !== "string" || !p.trim()))) {
 		throw new Error(`${configPath}: "removePackages" must be an array of non-empty strings`);
+	}
+	// Agent names only (no paths), so a removal can never reach outside the agents directory.
+	if (config.removeAgents !== undefined && (!Array.isArray(config.removeAgents) || config.removeAgents.some((name) => typeof name !== "string" || !/^[a-z][a-z0-9_-]*$/i.test(name)))) {
+		throw new Error(`${configPath}: "removeAgents" must be an array of agent names`);
 	}
 	if (config.packages.some((source) => config.removePackages?.includes(source))) {
 		throw new Error(`${configPath}: packages cannot also appear in removePackages`);
@@ -94,11 +99,19 @@ export function renderInstructionPaths(content, homeDir = homedir()) {
 		.replace(/(?<![\w:\/\\])(?:[a-z]:[\\/]|\\\\|\/)(?:[^\\/\r\n`]+[\\/])*\.agents[\\/]skills[\\/]caveman-commit[\\/]SKILL\.md\b/gi, () => skillPath);
 }
 
+// Sections owned by this repo. Obsolete ones are removed from the deployed file when the
+// incoming instructions no longer contain them (parent workflows were removed).
+const managedSections = ["Delegation"];
+const obsoleteSections = ["Complex / Architect Workflow", "Plan mode"];
+
 export function mergeInstructions(existing, incoming) {
-	for (const heading of ["Delegation", "Complex / Architect Workflow", "Plan mode"]) {
-		const pattern = new RegExp(`^## ${heading}\\r?\\n[\\s\\S]*?(?=^## |$(?![\\s\\S]))`, "m");
+	for (const heading of [...managedSections, ...obsoleteSections]) {
+		const pattern = new RegExp(`^## ${heading.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")}\\r?\\n[\\s\\S]*?(?=^## |$(?![\\s\\S]))`, "m");
 		const section = incoming.match(pattern)?.[0];
-		if (!section) continue;
+		if (!section) {
+			if (obsoleteSections.includes(heading)) existing = existing.replace(pattern, "");
+			continue;
+		}
 		existing = pattern.test(existing)
 			? existing.replace(pattern, () => `${section.trimEnd()}\n\n`)
 			: `${existing.trimEnd()}\n\n${section.trimEnd()}\n`;
@@ -130,6 +143,34 @@ export function mergeSettings(existing) {
 	};
 }
 
+// Moves obsolete agent definitions (agents/<name>.md) into a timestamped quarantine folder instead of
+// deleting them. Agents still supplied by the source directory are never removed.
+export function removeObsoleteAgents(names = [], {
+	sourceDir = resolve(repoRoot, ".pi.user"),
+	targetDir = resolve(homedir(), ".pi", "agent"),
+	dryRun = false,
+	log = console.log,
+	stamp = new Date().toISOString().replace(/[:.]/g, "-"),
+} = {}) {
+	const prefix = dryRun ? "[dry-run] " : "";
+	const quarantine = resolve(targetDir, ".trash", "agents", stamp);
+	const moved = [];
+	for (const name of names) {
+		if (!/^[a-z][a-z0-9_-]*$/i.test(name)) throw new Error(`Invalid agent name: ${name}`);
+		if (existsSync(resolve(sourceDir, "agents", `${name}.md`))) throw new Error(`Agent ${name} is still supplied by ${sourceDir}; remove it from removeAgents`);
+		const src = resolve(targetDir, "agents", `${name}.md`);
+		if (!existsSync(src)) continue;
+		const dest = resolve(quarantine, `${name}.md`);
+		log(`${prefix}quarantine ${src} -> ${dest}`);
+		if (!dryRun) {
+			mkdirSync(quarantine, { recursive: true });
+			renameSync(src, dest);
+		}
+		moved.push(dest);
+	}
+	return moved;
+}
+
 export function backupUserConfig({ targetDir, dryRun = false, log = console.log }) {
 	const entries = ["settings.json", ...userConfigEntries].filter((entry) => existsSync(resolve(targetDir, entry)));
 	if (!entries.length) return undefined;
@@ -159,12 +200,15 @@ export function migrateUserConfig(config, {
 	for (const entry of userConfigEntries) {
 		if (!existsSync(resolve(sourceDir, entry))) throw new Error(`User config path not found: ${resolve(sourceDir, entry)}`);
 	}
+	// Validate removals before any install step runs.
+	removeObsoleteAgents(config.removeAgents, { sourceDir, targetDir, dryRun: true, log: () => {} });
 	const settingsPath = resolve(targetDir, "settings.json");
 	const firstInstall = !existsSync(settingsPath);
 	mergeSettings(existsSync(settingsPath) ? JSON.parse(readFileSync(settingsPath, "utf8")) : {});
 	const backupDir = backupUserConfig({ targetDir, dryRun, log });
 	installPackages(config, { baseDir, dryRun, run, update, log });
 	copyUserConfig({ sourceDir, targetDir, homeDir, dryRun, log });
+	removeObsoleteAgents(config.removeAgents, { sourceDir, targetDir, dryRun, log });
 	log(`${dryRun ? "[dry-run] " : ""}merge workflow settings -> ${settingsPath}`);
 	if (firstInstall) log(`${dryRun ? "[dry-run] " : ""}queue first-install claude profile for activation in Pi`);
 	if (!dryRun) {

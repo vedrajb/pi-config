@@ -46,7 +46,7 @@ test("multiple matches ask once per family and never sort-select a version", asy
 	});
 	assert.deepEqual(calls, ["parent"]);
 	assert.equal(resolved.parent, newer);
-	assert.equal(resolved.worker, newer);
+	assert.equal(resolved.test, newer);
 });
 
 test("missing scoped families abort before presenting any ambiguity UI", async () => {
@@ -78,16 +78,16 @@ test("profile defaults merge additively without choosing a profile or mutating i
 });
 
 test("application changes only defaults, profile metadata and model fields", async () => {
-	const settings = { defaultThinkingLevel: "max", theme: "mine", packages: ["keep"], enabledModels: ["keep"], subagents: { modelScope: { enforce: true }, agentOverrides: { worker: { thinking: "medium", tools: ["read"] }, architect: { disabled: true }, custom: { model: "keep" } } } };
+	const settings = { defaultThinkingLevel: "max", theme: "mine", packages: ["keep"], enabledModels: ["keep"], subagents: { modelScope: { enforce: true }, agentOverrides: { test: { thinking: "medium", tools: ["read"] }, architect: { disabled: true }, custom: { model: "keep" } } } };
 	const original = structuredClone(settings);
 	const resolved = await resolveProfile(defaultProfiles.codex, models, neverChoose);
 	const updated = applyProfileSettings(settings, "codex", resolved, {});
 	assert.equal(updated.defaultProvider, "openai");
 	assert.equal(updated.defaultModel, "gpt-6.1-sol");
 	assert.equal(updated.defaultThinkingLevel, "max");
-	assert.equal(updated.subagents.agentOverrides.worker.model, "openai/gpt-6.1-terra");
-	assert.deepEqual(updated.subagents.agentOverrides.worker.tools, ["read"]);
-	assert.equal(updated.subagents.agentOverrides.worker.thinking, "medium");
+	assert.equal(updated.subagents.agentOverrides.test.model, "openai/gpt-6.1-terra");
+	assert.deepEqual(updated.subagents.agentOverrides.test.tools, ["read"]);
+	assert.equal(updated.subagents.agentOverrides.test.thinking, "medium");
 	assert.deepEqual(updated.subagents.agentOverrides.architect, { disabled: true });
 	assert.deepEqual(updated.subagents.agentOverrides.custom, { model: "keep" });
 	assert.deepEqual(updated.enabledModels, ["keep"]);
@@ -96,17 +96,17 @@ test("application changes only defaults, profile metadata and model fields", asy
 
 test("project and provider-specific overrides cannot silently defeat profiles", async () => {
 	const resolved = await resolveProfile(defaultProfiles.codex, models, neverChoose);
-	for (const project of [{ defaultModel: "mine" }, { defaultProvider: "mine" }, { modelProfiles: {} }, { subagents: { agentOverrides: { worker: { model: "mine" } } } }]) {
+	for (const project of [{ defaultModel: "mine" }, { defaultProvider: "mine" }, { modelProfiles: {} }, { subagents: { agentOverrides: { test: { model: "mine" } } } }]) {
 		assert.throws(() => assertNoProfileConflicts(project, {}, resolved), /override/i);
 	}
-	assert.throws(() => assertNoProfileConflicts({}, { subagents: { agentOverridesByProvider: { openai: { worker: { model: "mine" } } } } }, resolved), /Provider-scoped/);
-	assert.throws(() => assertNoProfileConflicts({}, { subagents: { agentOverrides: { worker: { disabled: true } } } }, resolved), /disabled/);
-	assert.doesNotThrow(() => assertNoProfileConflicts({ theme: "mine" }, { subagents: { agentOverridesByProvider: { other: { worker: { model: "mine" } } } } }, resolved));
+	assert.throws(() => assertNoProfileConflicts({}, { subagents: { agentOverridesByProvider: { openai: { test: { model: "mine" } } } } }, resolved), /Provider-scoped/);
+	assert.throws(() => assertNoProfileConflicts({}, { subagents: { agentOverrides: { test: { disabled: true } } } }, resolved), /disabled/);
+	assert.doesNotThrow(() => assertNoProfileConflicts({ theme: "mine" }, { subagents: { agentOverridesByProvider: { other: { test: { model: "mine" } } } } }, resolved));
 });
 
 test("enforced subagent scopes reject forbidden role assignments", async () => {
 	const resolved = await resolveProfile(defaultProfiles.codex, models, neverChoose);
-	const settings = { subagents: { modelScope: { enforce: true, allow: ["scoped"], agents: { worker: { allow: ["openai/*-terra"] } } } } };
+	const settings = { subagents: { modelScope: { enforce: true, allow: ["scoped"], agents: { test: { allow: ["openai/*-terra"] } } } } };
 	assert.doesNotThrow(() => assertProfileScope(settings, resolved, models));
 	assert.throws(() => assertProfileScope(settings, resolved, [models[0]]), /scope rejects/);
 	assert.throws(() => assertProfileScope({ subagents: { modelScope: { enforce: true, allow: ["inherit"] } } }, resolved, models), /scope rejects/);

@@ -1,39 +1,42 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
 
 function agent(name) {
 	return readFileSync(new URL(`../.pi.user/agents/${name}.md`, import.meta.url), "utf8");
 }
 
-test("specialists use the intended thinking levels and context settings", () => {
-	for (const name of ["scout", "plan", "worker", "reviewer", "oracle"]) {
+function tools(content) {
+	return content.match(/^tools: (.+)$/m)?.[1].split(/,\s*/) ?? [];
+}
+
+test("only scout, test, and reviewer roles are supplied", () => {
+	for (const name of ["scout", "test", "reviewer"]) assert.ok(existsSync(new URL(`../.pi.user/agents/${name}.md`, import.meta.url)), name);
+	for (const name of ["plan", "worker", "oracle", "architect"]) assert.equal(existsSync(new URL(`../.pi.user/agents/${name}.md`, import.meta.url)), false, name);
+});
+
+test("roles use the intended thinking levels and context settings", () => {
+	for (const [name, thinking] of [["scout", "low"], ["test", "medium"], ["reviewer", "high"]]) {
 		const content = agent(name);
-		assert.match(content, new RegExp(`^thinking: ${name === "scout" ? "low" : name === "worker" ? "medium" : "high"}$`, "m"));
+		assert.match(content, new RegExp(`^thinking: ${thinking}$`, "m"));
 		assert.match(content, /^inheritProjectContext: true$/m);
 		assert.match(content, /^inheritGlobalContext: false$/m);
-		assert.doesNotMatch(content, /^(mode|maxDepth|permission):/m);
-	}
-});
-
-test("plan and worker permit exactly their intended nested specialists", () => {
-	for (const [name, children] of [["plan", ["scout", "oracle"]], ["worker", ["reviewer"]]]) {
-		const content = agent(name);
-		assert.match(content, /^allowNestedSubagents: true$/m);
-		assert.match(content, /^maxSubagentDepth: 2$/m);
-		const allowed = content.match(/^allowedAgents:\r?\n((?:  - \w+\r?\n)+)/m)?.[1];
-		assert.deepEqual(allowed?.trim().split(/\r?\n/).map((line) => line.trim().slice(2)), children);
-	}
-	assert.doesNotMatch(agent("worker"), /^tools:/m);
-});
-
-test("inspection leaves have no editing tools or nested delegation grant", () => {
-	for (const name of ["scout", "reviewer", "oracle"]) {
-		const content = agent(name);
+		assert.match(content, /^inheritSkills: false$/m);
 		assert.match(content, /^maxSubagentDepth: 0$/m);
-		assert.doesNotMatch(content, /^allowNestedSubagents: true$/m);
-		const tools = content.match(/^tools: (.+)$/m)?.[1].split(/,\s*/);
-		assert.ok(tools?.includes("read"));
-		for (const tool of ["write", "edit", "subagent"]) assert.equal(tools.includes(tool), false);
+		assert.doesNotMatch(content, /^(allowNestedSubagents|allowedAgents|mode|maxDepth|permission):/m);
+		assert.equal(tools(content).includes("subagent"), false);
 	}
+});
+
+test("scout and reviewer are read-only; test may edit test files only", () => {
+	for (const name of ["scout", "reviewer"]) {
+		const list = tools(agent(name));
+		assert.ok(list.includes("read"));
+		for (const tool of ["write", "edit"]) assert.equal(list.includes(tool), false, `${name} ${tool}`);
+	}
+	const content = agent("test");
+	for (const tool of ["read", "bash", "edit", "write"]) assert.ok(tools(content).includes(tool), tool);
+	assert.match(content, /Edit only test files/);
+	assert.match(content, /Never modify a test file that is already committed/);
+	assert.match(content, /Every failure/);
 });

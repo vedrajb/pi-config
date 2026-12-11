@@ -3,6 +3,7 @@ import { join } from "node:path";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { applyProfileSettings, assertNoProfileConflicts, assertProfileScope, mergeProfileDefinitions, resolveProfile } from "./model-profiles.mjs";
 import { assertSnapshot, readSettingsSnapshot, restoreProfileSettings, writeProfileSettings } from "./profile-storage.mjs";
+import { isHcChildProcess } from "./hc-child.mjs";
 
 type ProfileModel = NonNullable<ExtensionContext["model"]>;
 type ResolvedProfile = Record<string, ProfileModel>;
@@ -44,7 +45,7 @@ export async function assertNoActiveSubagents(pi: Pick<ExtensionAPI, "events">, 
 }
 
 export function registerProfiles(pi: ExtensionAPI, options: { agentDir: string }): void {
-	if (process.env.PI_SUBAGENT_CHILD === "1") return;
+	if (process.env.PI_SUBAGENT_CHILD === "1" || isHcChildProcess()) return;
 	let switching = false;
 	const settingsPath = join(options.agentDir, "settings.json");
 	const report = (ctx: ExtensionContext, message: string, type: "info" | "error" = "info") => {

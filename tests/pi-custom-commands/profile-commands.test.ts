@@ -12,7 +12,7 @@ function fixture() {
 	mkdirSync(agentDir);
 	mkdirSync(join(cwd, ".pi"), { recursive: true });
 	const path = join(agentDir, "settings.json");
-	const original = { defaultProvider: "original", defaultModel: "old", defaultThinkingLevel: "medium", theme: "mine", subagents: { agentOverrides: { architect: { disabled: true }, worker: { thinking: "medium" } } } };
+	const original = { defaultProvider: "original", defaultModel: "old", defaultThinkingLevel: "medium", theme: "mine", subagents: { agentOverrides: { architect: { disabled: true }, test: { thinking: "medium" } } } };
 	writeFileSync(path, JSON.stringify(original));
 	const models = [
 		["openai", "gpt-6.1-sol"], ["openai", "gpt-6-luna"], ["openai", "gpt-6.1-terra"],
@@ -124,8 +124,8 @@ test("codex and claude update current model, global defaults and future agent ma
 		assert.equal(`${f.model().provider}/${f.model().id}`, parent);
 		assert.equal(`${settings.defaultProvider}/${settings.defaultModel}`, parent);
 		assert.equal(settings.modelProfiles.active, name);
-		assert.equal(settings.subagents.agentOverrides.worker.model, worker);
-		assert.equal(settings.subagents.agentOverrides.worker.thinking, "medium");
+		assert.equal(settings.subagents.agentOverrides.test.model, worker);
+		assert.equal(settings.subagents.agentOverrides.test.thinking, "medium");
 		assert.equal(settings.defaultThinkingLevel, "medium");
 		assert.equal(f.thinking(), "high");
 		assert.equal(settings.theme, "mine");

@@ -29,7 +29,7 @@ test("fresh installation queues Claude without fabricating an active profile or 
 	assert.equal(settings.modelProfiles.active, undefined);
 	assert.equal(settings.defaultProvider, undefined);
 	assert.equal(settings.defaultModel, undefined);
-	assert.equal(settings.subagents.agentOverrides.worker, undefined);
+	assert.equal(settings.subagents.agentOverrides.test, undefined);
 	assert.ok(f.logs.some((message) => message.includes("queue first-install claude")));
 	migrateUserConfig({ packages: [] }, f.options);
 	assert.deepEqual(f.settings(), settings);
@@ -39,7 +39,7 @@ test("any existing settings file preserves defaults and does not queue automatic
 	for (const existing of [
 		{},
 		{ defaultProvider: "mine", defaultModel: "existing", defaultThinkingLevel: "max" },
-		{ modelProfiles: { active: "codex" }, defaultModel: "codex-model", subagents: { agentOverrides: { worker: { model: "keep" } } } },
+		{ modelProfiles: { active: "codex" }, defaultModel: "codex-model", subagents: { agentOverrides: { test: { model: "keep" } } } },
 		{ modelProfiles: { active: "custom", profiles: { custom: { model: "keep" } } } },
 	]) {
 		const f = fixture(existing);
@@ -50,7 +50,7 @@ test("any existing settings file preserves defaults and does not queue automatic
 		assert.equal(settings.defaultModel, existing.defaultModel);
 		assert.equal(settings.defaultProvider, existing.defaultProvider);
 		assert.equal(settings.defaultThinkingLevel, existing.defaultThinkingLevel);
-		if (existing.subagents) assert.deepEqual(settings.subagents.agentOverrides.worker, existing.subagents.agentOverrides.worker);
+		if (existing.subagents) assert.deepEqual(settings.subagents.agentOverrides.test, existing.subagents.agentOverrides.test);
 		assert.equal(f.logs.some((message) => message.includes("queue first-install")), false);
 	}
 });
