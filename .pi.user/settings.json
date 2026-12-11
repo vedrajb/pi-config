@@ -67,7 +67,7 @@
       "claude": {
         "model": {
           "provider": "anthropic",
-          "family": "opus"
+          "family": "sonnet"
         },
         "agents": {
           "scout": {
